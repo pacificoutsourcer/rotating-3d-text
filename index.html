@@ -537,4 +537,173 @@
                 document.getElementById('loading').style.display = 'block';
                 setTimeout(async () => {
                     await this.createTextGeometry(fullText, fontFamily, fontSize, letterSpacing);
-                    document.getElementById('loading').style
+                    document.getElementById('loading').style.display = 'none';
+                }, 100);
+            }
+
+            updateParameters() {
+                const tiltAngle = parseFloat(document.getElementById('tiltAngle').value);
+                this.group.rotation.z = THREE.MathUtils.degToRad(tiltAngle);
+
+                // Update background
+                const bgColor = document.getElementById('bgColor').value;
+                this.scene.background = new THREE.Color(bgColor === '#00000000' ? 0x00000000 : bgColor);
+
+                // Update radius
+                const radius = parseFloat(document.getElementById('radius').value);
+                this.textMeshes.forEach((mesh, index) => {
+                    const angle = (index / this.textMeshes.length) * Math.PI * 2;
+                    mesh.position.x = Math.cos(angle) * radius;
+                    mesh.position.y = Math.sin(angle) * radius;
+                    mesh.lookAt(0, 0, 0);
+                });
+            }
+
+            animate() {
+                this.animationId = requestAnimationFrame(() => this.animate());
+
+                const speed = parseFloat(document.getElementById('rotationSpeed').value);
+                const axis = document.getElementById('rotationAxis').value;
+
+                if (axis === 'Y') {
+                    this.group.rotation.y += 0.01 * speed;
+                } else if (axis === 'X') {
+                    this.group.rotation.x += 0.01 * speed;
+                } else {
+                    this.group.rotation.z += 0.01 * speed;
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            destroy() {
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                }
+            }
+        }
+
+        let app;
+
+        // Initialize app
+        function initApp() {
+            app = new CircularText3D();
+            updatePreview();
+        }
+
+        // Update preview on input change
+        function updatePreview() {
+            if (app) {
+                app.updateText();
+                app.updateParameters();
+            }
+        }
+
+        // Control event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            const controls = [
+                'textInput', 'fontFamily', 'fontSize', 'textColor', 'bgColor',
+                'radius', 'rotationSpeed', 'rotationAxis', 'tiltAngle', 
+                'letterSpacing', 'repeatText', 'quality'
+            ];
+
+            controls.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', debounce(updatePreview, 200));
+                    element.addEventListener('change', updatePreview);
+                }
+            });
+
+            // Font size display
+            document.getElementById('fontSize').addEventListener('input', (e) => {
+                document.getElementById('fontSizeValue').textContent = e.target.value + 'px';
+            });
+
+            // Radius display
+            document.getElementById('radius').addEventListener('input', (e) => {
+                document.getElementById('radiusValue').textContent = e.target.value + 'px';
+            });
+
+            // Tilt angle display
+            document.getElementById('tiltAngle').addEventListener('input', (e) => {
+                document.getElementById('tiltAngleValue').textContent = e.target.value + '°';
+            });
+
+            // Letter spacing display
+            document.getElementById('letterSpacing').addEventListener('input', (e) => {
+                document.getElementById('letterSpacingValue').textContent = e.target.value + 'px';
+            });
+
+            // Speed buttons
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    document.getElementById('rotationSpeed').value = e.target.dataset.speed;
+                    updatePreview();
+                });
+            });
+
+            initApp();
+        });
+
+        // Debounce utility
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // Export functions
+        async function exportPNG() {
+            const canvas = document.getElementById('preview-canvas');
+            const quality = document.getElementById('quality').value;
+            
+            // Temporarily pause animation for clean export
+            if (app && app.animationId) {
+                cancelAnimationFrame(app.animationId);
+            }
+
+            // Set high quality render
+            const originalPixelRatio = app.renderer.getPixelRatio();
+            app.renderer.setPixelRatio(quality === 'high' ? 4 : quality === 'medium' ? 2 : 1);
+            app.renderer.render(app.scene, app.camera);
+
+            try {
+                const link = document.createElement('a');
+                link.download = 'circular-text-3d.png';
+                link.href = canvas.toDataURL('image/png', 1.0);
+                link.click();
+            } catch (e) {
+                console.error('Export failed:', e);
+                alert('Export failed. Please try again.');
+            }
+
+            // Restore animation and pixel ratio
+            setTimeout(() => {
+                app.renderer.setPixelRatio(originalPixelRatio);
+                if (app) app.animate();
+            }, 100);
+        }
+
+        async function exportGIF() {
+            alert('🎬 GIF export coming soon! Use PNG export for now - perfect for Canva!');
+            // GIF export implementation would use libraries like gif.js
+            // For now, PNG works perfectly for Canva integration
+        }
+
+        // Canva iframe optimization
+        if (window.parent !== window) {
+            document.body.style.background = 'transparent';
+            document.querySelector('.app-container').style.padding = '10px';
+        }
+    </script>
+</body>
+</html>
