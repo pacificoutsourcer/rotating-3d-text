@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Circular Text Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dom-to-image/2.6.0/dom-to-image.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Poppins:wght@300;400;600;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .main-content {
+            display: flex;
+            gap: 30px;
+            flex: 1;
+            align-items: stretch;
+        }
+
+        .preview-container {
+            flex: 1;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #preview-canvas {
+            width: 100%;
+            height: 500px;
+            border-radius: 15px;
+            background: rgba(0,0,0,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            cursor: grab;
+        }
+
+        #preview-canvas:active {
+            cursor: grabbing;
+        }
+
+        .controls-panel {
+            width: 380px;
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .control-group input[type="text"],
+        .control-group input[type="range"],
+        .control-group select,
+        .control-group input[type="color"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .control-group input:focus,
+        .control-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .control-group input[type="range"] {
+            padding: 5px 0;
+            height: 8px;
+            background: #e1e5e9;
+            border-radius: 5px;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #667eea;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+        }
+
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 2px solid #e1e5e9;
+        }
+
+        .btn-secondary:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        .speed-control {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .speed-btn {
+            flex: 1;
+            padding: 8px;
+            border: 2px solid #e1e5e9;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .speed-btn.active,
+        .speed-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .controls-panel {
+                width: 100%;
+                max-height: 50vh;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+        }
+
+        #canva-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1>✨ 3D Circular Text</h1>
+            <p>Generate stunning rotating text animations for Canva</p>
+            <div id="canva-badge">Canva Ready</div>
+        </div>
+
+        <div class="main-content">
+            <div class="preview-container">
+                <canvas id="preview-canvas"></canvas>
+                <div id="loading" class="loading" style="display: none;">Rendering...</div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="control-group">
+                    <label>Text</label>
+                    <input type="text" id="textInput" placeholder="Enter your text..." maxlength="100">
+                </div>
+
+                <div class="control-group">
+                    <label>Font Family</label>
+                    <select id="fontFamily">
+                        <option value="Roboto">Roboto</option>
+                        <option value="Poppins">Poppins</option>
+                        <option value="Montserrat">Montserrat</option>
+                        <option value="Arial">Arial</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Font Size</label>
+                    <input type="range" id="fontSize" min="20" max="120" value="60">
+                    <span id="fontSizeValue">60px</span>
+                </div>
+
+                <div class="control-group">
+                    <label>Text Color</label>
+                    <input type="color" id="textColor" value="#ffffff">
+                </div>
+
+                <div class="control-group">
+                    <label>Background Color</label>
+                    <input type="color" id="bgColor" value="#000000">
+                </div>
+
+                <div class="control-group">
+                    <label>Circle Radius</label>
+                    <input type="range" id="radius" min="100" max="400" value="250">
+                    <span id="radiusValue">250px</span>
+                </div>
+
+                <div class="control-group">
+                    <label>Rotation Speed</label>
+                    <div class="speed-control">
+                        <button class="speed-btn active" data-speed="0.5">Slow</button>
+                        <button class="speed-btn" data-speed="1">Medium</button>
+                        <button class="speed-btn" data-speed="2">Fast</button>
+                    </div>
+                    <input type="range" id="rotationSpeed" min="0.1" max="3" step="0.1" value="1">
+                </div>
+
+                <div class="control-group">
+                    <label>Rotation Axis</label>
+                    <select id="rotationAxis">
+                        <option value="Y">Y (Horizontal)</option>
+                        <option value="X">X (Vertical)</option>
+                        <option value="Z">Z (Depth)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Tilt Angle</label>
+                    <input type="range" id="tiltAngle" min="-45" max="45" value="0">
+                    <span id="tiltAngleValue">0°</span>
+                </div>
+
+                <div class="control-group">
+                    <label>Letter Spacing</label>
+                    <input type="range" id="letterSpacing" min="0" max="20" value="2">
+                    <span id="letterSpacingValue">2px</span>
+                </div>
+
+                <div class="control-group checkbox-group">
+                    <input type="checkbox" id="repeatText">
+                    <label for="repeatText" style="font-weight: normal; cursor: pointer;">Repeat text around circle</label>
+                </div>
+
+                <div class="control-group">
+                    <label>Preview Quality</label>
+                    <select id="quality">
+                        <option value="low">Low (Fast)</option>
+                        <option value="medium" selected>Medium (Balanced)</option>
+                        <option value="high">High (Best)</option>
+                    </select>
+                </div>
+
+                <div class="export-buttons">
+                    <button class="btn btn-primary" onclick="exportPNG()">📸 Export PNG</button>
+                    <button class="btn btn-primary" onclick="exportGIF()">🎬 Export GIF</button>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 10px; font-size: 12px; color: #666;">
+                    <strong>💡 Canva Tip:</strong> Drag the exported PNG/GIF directly into Canva!
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class CircularText3D {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.textMeshes = [];
+                this.group = null;
+                this.animationId = null;
+                this.mouseX = 0;
+                this.mouseY = 0;
+                this.isDragging = false;
+                this.dragStart = { x: 0, y: 0 };
+
+                this.init();
+                this.setupEventListeners();
+                this.animate();
+            }
+
+            init() {
+                const canvas = document.getElementById('preview-canvas');
+                const rect = canvas.getBoundingClientRect();
+
+                // Scene setup
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x00000000); // Transparent
+
+                // Camera setup
+                this.camera = new THREE.PerspectiveCamera(75, rect.width / rect.height, 0.1, 1000);
+                this.camera.position.z = 500;
+
+                // Renderer setup
+                this.renderer = new THREE.WebGLRenderer({ 
+                    canvas: canvas,
+                    alpha: true,
+                    antialias: true 
+                });
+                this.renderer.setSize(rect.width, rect.height);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(1, 1, 0.5);
+                this.scene.add(directionalLight);
+
+                // Group for text
+                this.group = new THREE.Group();
+                this.scene.add(this.group);
+
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            setupEventListeners() {
+                const canvas = document.getElementById('preview-canvas');
+                
+                // Mouse controls
+                canvas.addEventListener('mousedown', (e) => {
+                    this.isDragging = true;
+                    this.dragStart.x = e.clientX;
+                    this.dragStart.y = e.clientY;
+                });
+
+                canvas.addEventListener('mousemove', (e) => {
+                    if (this.isDragging) {
+                        const deltaX = e.clientX - this.dragStart.x;
+                        const deltaY = e.clientY - this.dragStart.y;
+                        this.group.rotation.y += deltaX * 0.01;
+                        this.group.rotation.x += deltaY * 0.01;
+                        this.dragStart.x = e.clientX;
+                        this.dragStart.y = e.clientY;
+                    } else {
+                        this.mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+                        this.mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+                    }
+                });
+
+                canvas.addEventListener('mouseup', () => {
+                    this.isDragging = false;
+                });
+
+                canvas.addEventListener('mouseleave', () => {
+                    this.isDragging = false;
+                });
+
+                // Resize handler
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            onWindowResize() {
+                const canvas = document.getElementById('preview-canvas');
+                const rect = canvas.getBoundingClientRect();
+                
+                this.camera.aspect = rect.width / rect.height;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(rect.width, rect.height);
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            async createTextGeometry(text, fontFamily, fontSize, letterSpacing) {
+                // Create canvas for text measurement and texture
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                ctx.font = `${fontSize}px ${fontFamily}, sans-serif`;
+                ctx.textBaseline = 'middle';
+
+                // Measure text
+                const metrics = [];
+                for (let char of text) {
+                    const metricsData = ctx.measureText(char);
+                    metrics.push({
+                        width: metricsData.width + letterSpacing,
+                        char: char
+                    });
+                }
+
+                // Create textures for each character
+                this.textMeshes = [];
+                const totalWidth = metrics.reduce((sum, m) => sum + m.width, 0);
+                const radius = parseInt(document.getElementById('radius').value);
+
+                metrics.forEach((metric, index) => {
+                    // Create character canvas
+                    const charCanvas = document.createElement('canvas');
+                    const charCtx = charCanvas.getContext('2d');
+                    charCanvas.width = metric.width * 2;
+                    charCanvas.height = fontSize * 2;
+                    charCtx.font = `${fontSize * 2}px ${fontFamily}, sans-serif`;
+                    charCtx.textBaseline = 'middle';
+                    charCtx.textAlign = 'center';
+                    
+                    const color = document.getElementById('textColor').value;
+                    charCtx.fillStyle = color;
+                    charCtx.fillText(metric.char, metric.width, fontSize);
+
+                    // Create texture
+                    const texture = new THREE.CanvasTexture(charCanvas);
+                    texture.needsUpdate = true;
+
+                    // Create material with glow effect
+                    const material = new THREE.MeshLambertMaterial({
+                        map: texture,
+                        transparent: true,
+                        alphaTest: 0.1
+                    });
+
+                    // Create geometry
+                    const geometry = new THREE.PlaneGeometry(metric.width, fontSize * 1.5);
+                    const mesh = new THREE.Mesh(geometry, material);
+
+                    // Position on circle
+                    const angle = (index / metrics.length) * Math.PI * 2;
+                    mesh.position.x = Math.cos(angle) * radius;
+                    mesh.position.y = Math.sin(angle) * radius;
+                    mesh.lookAt(0, 0, 0);
+
+                    this.textMeshes.push(mesh);
+                    this.group.add(mesh);
+                });
+            }
+
+            updateText() {
+                // Clear existing meshes
+                this.textMeshes.forEach(mesh => this.group.remove(mesh));
+                this.textMeshes = [];
+
+                const text = document.getElementById('textInput').value || 'SAMPLE TEXT';
+                const fontFamily = document.getElementById('fontFamily').value;
+                const fontSize = parseInt(document.getElementById('fontSize').value);
+                const letterSpacing = parseInt(document.getElementById('letterSpacing').value);
+                const repeatText = document.getElementById('repeatText').checked;
+
+                let fullText = text;
+                if (repeatText) {
+                    fullText = text.repeat(3); // Repeat 3 times for full circle coverage
+                }
+
+                document.getElementById('loading').style.display = 'block';
+                setTimeout(async () => {
+                    await this.createTextGeometry(fullText, fontFamily, fontSize, letterSpacing);
+                    document.getElementById('loading').style
